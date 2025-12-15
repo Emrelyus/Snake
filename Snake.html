@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yılan Oyunu</title>
+    <style>
+        /* === CSS KODU BURADA === */
+        body {
+            background-color: #333;
+            color: #eee;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            color: #61dafb;
+        }
+
+        .skor-container {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+        }
+
+        .zorluk-container {
+            margin-bottom: 15px;
+        }
+
+        .zorluk-container button {
+            background-color: #444;
+            border: 2px solid #eee;
+            color: #eee;
+            padding: 5px 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1em;
+            cursor: pointer;
+            margin: 0 5px;
+            border-radius: 5px;
+            transition: all 0.2s ease;
+        }
+
+        .zorluk-container button.aktif,
+        .zorluk-container button:hover {
+            background-color: #61dafb;
+            color: #000;
+            border-color: #61dafb;
+            transform: scale(1.05);
+        }
+
+        #oyunAlani {
+            background-color: #000;
+            border: 2px solid #61dafb;
+            box-shadow: 0 0 15px #61dafb;
+        }
+
+        #oyunBitti {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid red;
+        }
+
+        /* YENİ: Başlangıç Ekranı Stili */
+        #baslangicEkrani {
+            text-align: center;
+        }
+
+        #baslangicEkrani h2 {
+            font-size: 2.5em;
+            color: #61dafb;
+            text-shadow: 0 0 10px #61dafb;
+        }
+
+        #baslaBtn {
+            padding: 10px 25px;
+        }
+
+        .gizli {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- === HTML KODU BURADA === -->
+
+    <!-- YENİ: Başlangıç Ekranı -->
+    <div id="baslangicEkrani">
+        <h2>Emre'nin Oyun Dükkanı</h2>
+        <!-- Zorluk butonunu başlangıç ekranına taşıdık -->
+        <button id="baslaBtn" class="aktif">Oyuna Başla</button>
+    </div>
+
+    <!-- Oyun içeriğini bir sarmalayıcıya alıp başlangıçta gizliyoruz -->
+    <div id="oyunIcerigi" class="gizli">
+        <h1>Yılan Oyunu</h1>
+        <div class="skor-container">
+            <span>Skor: </span><span id="skor">0</span>
+        </div>
+        <div class="zorluk-container">
+            <button id="yavasBtn">Yavaş</button>
+            <button id="normalBtn" class="aktif">Normal</button>
+            <button id="hizliBtn">Hızlı</button>
+        </div>
+        <canvas id="oyunAlani" width="800" height="800"></canvas>
+    </div>
+
+    <div id="oyunBitti" class="gizli">
+        <h2>Oyun Bitti!</h2>
+        <p>Tekrar oynamak için bir zorluk seviyesi seçin.</p>
+    </div>
+
+    <script>
+        // === JAVASCRIPT KODU BURADA ===
+        const canvas = document.getElementById('oyunAlani');
+        const ctx = canvas.getContext('2d');
+        
+        const skorElementi = document.getElementById('skor');
+        const oyunBittiElementi = document.getElementById('oyunBitti');
+        // YENİ: Başlangıç elementlerini al
+        const baslangicEkrani = document.getElementById('baslangicEkrani');
+        const oyunIcerigi = document.getElementById('oyunIcerigi');
+        const baslaBtn = document.getElementById('baslaBtn');
+
+        const zorlukButonlari = {
+            yavas: document.getElementById('yavasBtn'),
+            normal: document.getElementById('normalBtn'),
+            hizli: document.getElementById('hizliBtn')
+        };
+
+        const HIZLAR = { yavas: 150, normal: 100, hizli: 60 };
+        let oyunHizi = HIZLAR.normal;
+
+        const kutu = 20;
+        let yilan = [];
+        let yem = {};
+        let yon;
+        let skor = 0;
+        let oyun;
+
+        document.addEventListener('keydown', yonBelirle);
+
+        function yonBelirle(event) {
+            // Yılanın ters yöne gitmesini engelle
+            if (event.key === "ArrowLeft" && yon !== 'SAG') yon = 'SOL';
+            else if (event.key === "ArrowUp" && yon !== 'ASAGI') yon = 'YUKARI';
+            else if (event.key === "ArrowRight" && yon !== 'SOL') yon = 'SAG';
+            else if (event.key === "ArrowDown" && yon !== 'YUKARI') yon = 'ASAGI';
+        }
+
+        function carpismaKontrolu(yeniBas, yilanDizisi) {
+            for (let i = 0; i < yilanDizisi.length; i++) {
+                if (yeniBas.x === yilanDizisi[i].x && yeniBas.y === yilanDizisi[i].y) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function ciz() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < yilan.length; i++) {
+                ctx.fillStyle = (i === 0) ? '#61dafb' : '#fff';
+                ctx.fillRect(yilan[i].x, yilan[i].y, kutu, kutu);
+                ctx.strokeStyle = '#333';
+                ctx.strokeRect(yilan[i].x, yilan[i].y, kutu, kutu);
+            }
+
+            ctx.fillStyle = 'red';
+            ctx.fillRect(yem.x, yem.y, kutu, kutu);
+
+            let yilanX = yilan[0].x;
+            let yilanY = yilan[0].y;
+
+            if (yon === 'SOL') yilanX -= kutu;
+            if (yon === 'YUKARI') yilanY -= kutu;
+            if (yon === 'SAG') yilanX += kutu;
+            if (yon === 'ASAGI') yilanY += kutu;
+
+            if (yilanX === yem.x && yilanY === yem.y) {
+                skor++;
+                skorElementi.innerText = skor;
+                yem = {
+                    x: Math.floor(Math.random() * (canvas.width / kutu)) * kutu,
+                    y: Math.floor(Math.random() * (canvas.height / kutu)) * kutu
+                };
+            } else {
+                if (yilan.length > 0) {
+                    yilan.pop();
+                }
+            }
+
+            let yeniBas = { x: yilanX, y: yilanY };
+
+            if (yilanX < 0 || yilanX >= canvas.width || yilanY < 0 || yilanY >= canvas.height || carpismaKontrolu(yeniBas, yilan)) {
+                clearInterval(oyun);
+                oyunBittiElementi.classList.remove('gizli');
+                return;
+            }
+
+            yilan.unshift(yeniBas);
+        }
+
+        function oyunuBaslat(yeniHiz) {
+            oyunHizi = yeniHiz;
+            clearInterval(oyun);
+
+            // Yılanın yeni, daha büyük canvas'ın ortasında başlamasını sağla
+            const merkezX = Math.floor(canvas.width / kutu / 2) * kutu;
+            const merkezY = Math.floor(canvas.height / kutu / 2) * kutu;
+            yilan = [{ x: merkezX, y: merkezY }];
+            yon = undefined;
+            skor = 0;
+            skorElementi.innerText = skor;
+            oyunBittiElementi.classList.add('gizli');
+
+            yem = {
+                x: Math.floor(Math.random() * (canvas.width / kutu)) * kutu,
+                y: Math.floor(Math.random() * (canvas.height / kutu)) * kutu
+            };
+
+            oyun = setInterval(ciz, oyunHizi);
+        }
+
+        Object.keys(zorlukButonlari).forEach(seviye => {
+            zorlukButonlari[seviye].addEventListener('click', () => {
+                const aktifButon = document.querySelector('.zorluk-container .aktif');
+                if (aktifButon) {
+                    aktifButon.classList.remove('aktif');
+                }
+                zorlukButonlari[seviye].classList.add('aktif');
+                oyunuBaslat(HIZLAR[seviye]);
+            });
+        });
+
+        // YENİ: Oyunu başlatma olayını butona bağla
+        baslaBtn.addEventListener('click', () => {
+            // Başlangıç ekranını gizle, oyun içeriğini göster
+            baslangicEkrani.classList.add('gizli');
+            oyunIcerigi.classList.remove('gizli');
+
+            // Oyunu normal hızda başlat
+            oyunuBaslat(HIZLAR.normal);
+        });
+
+    </script>
+</body>
+</html>
